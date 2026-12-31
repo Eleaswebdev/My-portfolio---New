@@ -1,9 +1,28 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
-import { person } from '@/lib/content';
+import { person, web3formsKey } from '@/lib/content';
 
 type Fields = Partial<Record<'name' | 'email' | 'message', string[]>>;
+
+type Reply = { emailed?: boolean; error?: string; fields?: Fields };
+
+/** Emails the message from the browser; Web3Forms' free plan does not accept server requests. */
+async function emailFromBrowser(form: FormData) {
+  const data = new FormData();
+  data.set('access_key', web3formsKey);
+  data.set('subject', `Portfolio message from ${form.get('name')}`);
+  data.set('from_name', 'Portfolio contact form');
+  for (const field of ['name', 'email', 'message']) data.set(field, form.get(field)!);
+  // Form data, not JSON: Web3Forms does not answer the CORS preflight that JSON needs.
+  const res = await fetch('https://api.web3forms.com/submit', {
+    method: 'POST',
+    body: data,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = await res.json();
+  if (!res.ok || !body.success) throw new Error(body.message ?? `Web3Forms returned ${res.status}`);
+}
 
 export function ContactForm() {
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -16,20 +35,28 @@ export function ContactForm() {
     setState('sending');
     setFields({});
     try {
+      const data = new FormData(form);
+      // The API keeps a copy and emails it when SMTP is set up. If it is down,
+      // the email still goes out from here.
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
-      });
-      if (res.ok) {
-        form.reset();
-        setState('sent');
+        body: JSON.stringify(Object.fromEntries(data)),
+        signal: AbortSignal.timeout(15_000),
+      }).catch(() => null);
+      const reply: Reply | null = (await res?.json().catch(() => null)) ?? null;
+      if (res && res.status >= 400 && res.status < 500 && reply?.error) {
+        setFields(reply.fields ?? {});
+        setError(reply.error);
+        setState('error');
         return;
       }
-      const body = await res.json().catch(() => null);
-      setFields(body?.fields ?? {});
-      setError(body?.error ?? `The message could not be sent. Please email ${person.email} instead.`);
-    } catch {
+      if (!reply?.emailed && !data.get('company')) await emailFromBrowser(data);
+      form.reset();
+      setState('sent');
+      return;
+    } catch (cause) {
+      console.error('Contact form:', cause);
       setError(`The message could not be sent. Please email ${person.email} instead.`);
     }
     setState('error');

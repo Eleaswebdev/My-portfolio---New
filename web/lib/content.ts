@@ -12,6 +12,12 @@ export const person = {
   cv: '/Eleas-Kanchon-CV.pdf',
 };
 
+/**
+ * Sends contact messages to the inbox registered with web3forms.com. This key is
+ * public by design: it can only deliver mail to that inbox.
+ */
+export const web3formsKey = '9a4de33d-72fd-4504-af97-ae2472240ac1';
+
 /** Top to bottom: the slabs in the hero's 3D stack. */
 export const layers = [
   { name: 'Business', text: 'Who has the problem, what it costs them, and whether software is the right answer.' },

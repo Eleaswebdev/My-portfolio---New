@@ -47,7 +47,7 @@ export function createApp({ save, notify }: Dependencies) {
   app.post('/api/contact', contactLimit, async (req, res) => {
     // Hidden field that people never see. Bots fill it in: accept and drop.
     if (req.body?.company) {
-      res.status(202).json({ ok: true });
+      res.status(202).json({ ok: true, emailed: true });
       return;
     }
 
@@ -61,13 +61,17 @@ export function createApp({ save, notify }: Dependencies) {
     }
 
     await save({ ...parsed.data, receivedAt: new Date().toISOString() });
-    try {
-      await notify?.(parsed.data);
-    } catch (error) {
-      // The message is already saved, so the visitor's request succeeded.
-      console.error('Email notification failed:', error);
+    // When this is false the browser sends the email itself, through Web3Forms.
+    let emailed = false;
+    if (notify) {
+      try {
+        await notify(parsed.data);
+        emailed = true;
+      } catch (error) {
+        console.error('Email notification failed:', error);
+      }
     }
-    res.status(202).json({ ok: true });
+    res.status(202).json({ ok: true, emailed });
   });
 
   app.use((_req, res) => {

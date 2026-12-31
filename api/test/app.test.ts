@@ -31,7 +31,9 @@ test('health reports ok', async (t) => {
 test('a valid message is saved and announced', async (t) => {
   const mails: unknown[] = [];
   const { send, saved } = await start(t, { notify: async (m) => void mails.push(m) });
-  assert.equal((await send(valid)).status, 202);
+  const res = await send(valid);
+  assert.equal(res.status, 202);
+  assert.equal((await res.json()).emailed, true);
   assert.equal(saved.length, 1);
   assert.deepEqual(mails, [valid]);
 });
@@ -45,6 +47,12 @@ test('invalid input gets field errors and is not saved', async (t) => {
   assert.equal(saved.length, 0);
 });
 
+test('without SMTP the reply says no email was sent', async (t) => {
+  const { send, saved } = await start(t);
+  assert.equal((await (await send(valid)).json()).emailed, false);
+  assert.equal(saved.length, 1);
+});
+
 test('honeypot submissions are dropped', async (t) => {
   const { send, saved } = await start(t);
   assert.equal((await send({ ...valid, company: 'Bot Inc' })).status, 202);
@@ -54,7 +62,9 @@ test('honeypot submissions are dropped', async (t) => {
 test('a failing mail server does not lose the message', async (t) => {
   t.mock.method(console, 'error', () => {});
   const { send, saved } = await start(t, { notify: async () => { throw new Error('smtp down'); } });
-  assert.equal((await send(valid)).status, 202);
+  const res = await send(valid);
+  assert.equal(res.status, 202);
+  assert.equal((await res.json()).emailed, false);
   assert.equal(saved.length, 1);
 });
 

@@ -21,8 +21,10 @@ All text, projects, jobs and skills are in `web/lib/content.ts`. Project screens
 
 ## Contact messages
 
-Every message is saved to `api/data/messages.jsonl`. To get them by email as well, copy `api/.env.example`
-to `api/.env` and fill in the SMTP values. A free Gmail app password works.
+Every message is saved to `api/data/messages.jsonl` and emailed. By default the email goes through Web3Forms
+(free) to the inbox registered for `web3formsKey` in `web/lib/content.ts`, and it is sent even if the API is down.
+To send from your own mailbox instead, copy `api/.env.example` to `api/.env` and fill in the SMTP values.
+A free Gmail app password works.
 
 The form allows 5 messages per visitor every 15 minutes and has a hidden trap field for bots.
 
